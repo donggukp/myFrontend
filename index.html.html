@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고양이 우체국 · 로그인</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 24px;
+    font: 16px/1.5 system-ui, "Malgun Gothic", sans-serif; color: #30233d;
+    background: radial-gradient(circle, #cdbce4 1px, transparent 1.5px) 0 0 / 20px 20px, #eee5f8;
+  }
+  main {
+    width: min(100%, 430px); padding: 12px; background: #fffaf2; border-radius: 30px;
+    border: 1px solid #ddd0e7; box-shadow: 0 14px 0 #ded1ee, 0 26px 55px #39224d22;
+  }
+  header {
+    text-align: center; background: #e9d9fa; border-radius: 20px; padding: 18px 16px 20px;
+    background-image: radial-gradient(ellipse at bottom, #fae1eb, transparent 65%);
+  }
+  h1 { margin: 8px 0 2px; font-size: clamp(24px, 7vw, 32px); letter-spacing: -.07em; }
+  header p { margin: 0; font-size: .94rem; color: #584566; }
+  .stamp {
+    display: grid; place-items: center; width: 94px; height: 91px; margin: 0 auto;
+    border: 4px dotted #b397c9; background: #fffaf2; transform: rotate(-7deg);
+    border-radius: 10px; font-size: 43px; box-shadow: 3px 5px #ad90c34d;
+  }
+  form { padding: 20px clamp(10px, 4vw, 23px) 10px; }
+  label { display: block; font-size: .92rem; font-weight: 750; margin-bottom: 6px; }
+  input, button { font: inherit; }
+  input {
+    width: 100%; height: 49px; padding: 0 13px; color: inherit;
+    border: 1px solid #cdbcd5; border-radius: 12px; background: #fff;
+  }
+  input::placeholder { color: #746980; }
+  :focus-visible { outline: 3px solid #8055a6; outline-offset: 2px; }
+  .field { margin-bottom: 15px; }
+  .password { display: flex; gap: 7px; }
+  .password input { min-width: 0; }
+  button { cursor: pointer; border-radius: 12px; font-weight: 750; }
+  .toggle { flex: 0 0 58px; background: #f3e9fc; color: #4d3365; border: 1px solid #cdbcd5; font-size: .83rem; }
+  .submit {
+    min-height: 49px; width: 100%; margin-top: 4px; border: 0;
+    background: #68448b; color: white; box-shadow: 0 4px #492e64;
+  }
+  .submit:hover:not(:disabled) { background: #573573; }
+  .submit:disabled { opacity: .75; cursor: wait; }
+  .status { margin: 15px 0 0; padding: 10px 12px; border-radius: 12px; font-size: .9rem; background: #f1e8fb; }
+  .status:empty { display: none; }
+  .status[data-state="error"] { background: #ffe7ed; color: #862743; }
+  .status[data-state="success"] { background: #e7f4e9; color: #25613a; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="stamp" aria-hidden="true">🐱</div>
+    <h1>고양이 우체국</h1>
+    <p>로그인하고 우체국에 들어오세요.</p>
+  </header>
+  <form id="login" method="post">
+    <div class="field">
+      <label for="userid">아이디</label>
+      <input id="userid" name="userid" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="아이디 입력" required>
+    </div>
+    <div class="field">
+      <label for="password">비밀번호</label>
+      <div class="password">
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="비밀번호 입력" required>
+        <button class="toggle" type="button" aria-controls="password" aria-label="비밀번호 보기" aria-pressed="false">보기</button>
+      </div>
+    </div>
+    <button class="submit" type="submit">로그인 <span aria-hidden="true">🐾</span></button>
+    <p class="status" role="status" aria-atomic="true"></p>
+  </form>
+</main>
+<script>
+  const endpoint = 'https://mybackend-z08i.onrender.com/login';
+  const form = document.querySelector('#login');
+  const userid = document.querySelector('#userid');
+  const password = document.querySelector('#password');
+  const toggle = document.querySelector('.toggle');
+  const submit = document.querySelector('.submit');
+  const status = document.querySelector('.status');
+
+  function showStatus(message, state) {
+    status.dataset.state = state;
+    status.textContent = message;
+  }
+
+  toggle.addEventListener('click', () => {
+    const visible = password.type === 'password';
+    password.type = visible ? 'text' : 'password';
+    toggle.textContent = visible ? '숨기기' : '보기';
+    toggle.setAttribute('aria-pressed', String(visible));
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+
+    submit.disabled = true;
+    form.querySelectorAll('input, .toggle').forEach((element) => { element.disabled = true; });
+    showStatus('로그인 확인 중이에요. 잠시만 기다려 주세요!', 'pending');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userid: userid.value, password: password.value }),
+        signal: controller.signal,
+      });
+      const data = await response.json().catch(() => null);
+
+      if (response.ok && typeof data?.message === 'string') {
+        showStatus('🐾 ' + data.message, 'success');
+        password.value = '';
+      } else if (response.status === 401) {
+        showStatus(typeof data?.detail === 'string' ? data.detail : '아이디와 비밀번호를 확인해 주세요.', 'error');
+      } else {
+        showStatus('서버 응답을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.', 'error');
+      }
+    } catch (error) {
+      const message = controller.signal.aborted
+        ? '서버 응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.'
+        : '서버에 연결할 수 없어요. 연결 상태를 확인하고 다시 시도해 주세요.';
+      showStatus(message, 'error');
+    } finally {
+      clearTimeout(timeout);
+      submit.disabled = false;
+      form.querySelectorAll('input, .toggle').forEach((element) => { element.disabled = false; });
+    }
+  });
+</script>
+</body>
+</html>
